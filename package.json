@@ -1,0 +1,11 @@
+{
+  "name": "1129-onboarder",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "24.x" },
+  "scripts": {
+    "test": "node --test",
+    "register": "node --env-file=.env scripts/register.js"
+  },
+  "dependencies": { "@vercel/functions": "3.13.0" }
+}

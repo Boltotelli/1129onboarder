@@ -1,45 +1,40 @@
 # 1129Onboarder
 
-Discord-Bot für Server 1129. **/welcome setup** veröffentlicht **Welcome to 1129** in **#welcome** oder aktualisiert die vorhandene Nachricht desselben Bots.
+Discord-Bot für Server 1129. Mit **/welcome setup** wählen Administratoren den Welcome-Kanal, die Gastrolle und bis zu 25 Allianzrollen direkt in Discord aus. Der Bot speichert die Auswahl und postet **Welcome to 1129** im gewählten Kanal. Eine vorhandene Nachricht desselben Bots im Kanal wird aktualisiert.
 
 | Button | Farbe | Funktion |
 | --- | --- | --- |
-| Ingame Name | Blau | Öffnet ein Formular und setzt den Discord-Spitznamen auf diesem Server. |
-| Alliance | Blau | Öffnet eine private Auswahlliste. Ersetzt beim Wechsel die bisherige konfigurierte Allianzrolle. |
+| Ingame Name | Blau | Setzt den Discord-Spitznamen auf diesem Server. |
+| Alliance | Blau | Öffnet eine private Auswahlliste und ersetzt die bisherige konfigurierte Allianzrolle. |
 | Guest | Grau | Fügt die Gastrolle unabhängig von der Allianzrolle hinzu. |
 
-## 1. Discord-App und Rollen
+## Discord-App und Berechtigungen
 
-Erstelle eine Anwendung im [Discord Developer Portal](https://discord.com/developers/applications) oder verwende die bestehende Welcome-App. Installiere sie per **Guild Install** mit den Scopes **bot** und **applications.commands** auf Server 1129.
+Öffne deine Anwendung im [Discord Developer Portal](https://discord.com/developers/applications). Installiere sie per **Guild Install** mit **bot** und **applications.commands** auf Server 1129.
 
-Gib der Bot-Rolle **Manage Nicknames** und **Manage Roles** sowie in **#welcome** die Berechtigungen **View Channel**, **Send Messages** und **Read Message History**. Ziehe die Bot-Rolle über die Gast- und Allianzrollen und über die Rollen der Mitglieder, deren Namen der Bot ändern soll. Der Serverinhaber setzt seinen Spitznamen selbst. Verwende für die Auswahl nur Rollen, die sich Mitglieder selbst zuweisen dürfen.
+Gib dem Bot **Manage Nicknames** und **Manage Roles**. Im Welcome-Kanal braucht er **View Channel**, **Send Messages** und **Read Message History**. Ziehe die Bot-Rolle über die Gast- und Allianzrollen und über die Rollen der Mitglieder, deren Namen er ändern soll. Der Serverinhaber setzt seinen Spitznamen selbst. Discord-Rollen mit **Administrator**, **Manage Server** oder **Manage Roles** sowie Integrationsrollen stehen für die Selbstzuweisung nicht zur Verfügung.
 
-## 2. Vercel
+## Vercel
 
-Importiere das Repo als Vercel-Projekt mit **Other** und **Node.js 24**. Trage die folgenden Umgebungsvariablen für **Production** ein und deploye anschließend erneut, wenn bereits ein Deployment existiert.
+Das Projekt nutzt **Other**, **Node.js 24** und einen verbundenen privaten **Vercel Blob** zum Speichern der Discord-Auswahl. Beim Verbinden des Speichers setzt Vercel `BLOB_READ_WRITE_TOKEN` automatisch. Hinterlege diese beiden Discord-Werte für **Production** und deploye danach neu.
 
 | Variable | Herkunft |
 | --- | --- |
-| `DISCORD_APPLICATION_ID` | **General Information → Application ID** |
-| `DISCORD_PUBLIC_KEY` | **General Information → Public Key** |
-| `DISCORD_BOT_TOKEN` | **Bot → Token**, als geschützten Produktionswert in Vercel hinterlegen |
-| `DISCORD_GUILD_ID` | ID des gesamten Discord-Servers |
-| `WELCOME_CHANNEL_ID` | ID von **#welcome** |
-| `GUEST_ROLE_ID` | ID der Gastrolle |
-| `ALLIANCE_ROLE_IDS` | 1–25 Rollen-IDs, kommagetrennt in der gewünschten Menü-Reihenfolge |
+| `DISCORD_PUBLIC_KEY` | **General Information → Public Key** im Developer Portal |
+| `DISCORD_BOT_TOKEN` | **Bot → Token** im Developer Portal, in Vercel als **Secret** |
 
-Discord-IDs findest du mit aktivem **Entwicklermodus** per Rechtsklick und **ID kopieren**. Trage im Developer Portal unter **General Information → Interactions Endpoint URL** den erreichbaren Produktionsendpunkt ein, z. B. `https://1129onboarder.vercel.app/api/interactions`. Discord prüft den Endpunkt beim Speichern.
+Trage unter **General Information → Interactions Endpoint URL** den Produktionsendpunkt ein, z. B. `https://1129onboarder.vercel.app/api/interactions`. Discord prüft den Endpunkt beim Speichern. Die bisherige Konfiguration aus Kanal- und Rollen-IDs gilt bis zur ersten erfolgreich gespeicherten Auswahl weiter, sofern sie vollständig hinterlegt ist.
 
-## 3. Befehl registrieren und testen
+## Befehl registrieren
 
-Kopiere im lokalen Repo die Vorlage in eine private `.env`. Für die Registrierung reichen `DISCORD_APPLICATION_ID`, `DISCORD_GUILD_ID` und `DISCORD_BOT_TOKEN`. Lade die ausgefüllte Datei niemals ins öffentliche Repo.
+Falls **/welcome setup** schon verfügbar ist, kannst du ihn direkt ausführen. Andernfalls kopiere im lokalen Repo die Vorlage in eine private `.env` und trage `DISCORD_BOT_TOKEN` ein. Ist der Bot nur auf einem Server installiert, erkennt das Skript diesen automatisch. Bei mehreren Servern kannst du `DISCORD_GUILD_ID` für Server 1129 ergänzen.
 
 ```powershell
 Copy-Item .env.example .env
-# Die drei Werte in .env eintragen.
+# Den Token in die lokale .env eintragen.
 npm.cmd run register
 ```
 
-Führe **/welcome setup** als Discord-Administrator aus. Der Befehl ist serverweit verfügbar und veröffentlicht gezielt in **#welcome**. Prüfe die Buttons mit einem normalen Mitgliedskonto. Die Route verifiziert Discord-Anfragen und verarbeitet die Aktionen über die Discord-API. Für den laufenden Betrieb genügt die Vercel-Funktion.
+Führe **/welcome setup** als Discord-Administrator aus, wähle den Textkanal und die Rollen und sende das Formular ab. Für Änderungen öffnest du denselben Befehl erneut. Nach einem Kanalwechsel funktionieren die Rollenauswahl und Namensänderung über das Panel im neu gewählten Kanal. Prüfe die drei Buttons einmal mit einem normalen Mitgliedskonto.
 
 Lokale Prüfungen mit `npm test` verwenden simulierte Discord-Antworten.

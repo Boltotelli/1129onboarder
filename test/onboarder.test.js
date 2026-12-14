@@ -33,11 +33,21 @@ const roleList = [
 const command = { type: 2, data: { name: 'welcome', options: [{ name: 'setup' }] } };
 const admin = { ...base.member, permissions: '8' };
 
-async function invoke(payload, responses = []) {
+const saved = { channel: id(3), guest: id(4), alliances: [id(5), id(6)] };
+
+async function invoke(payload, responses = [], settings = saved) {
   const pending = [];
   const calls = [];
+  const writes = [];
   const response = await handleInteraction(signedRequest({ ...base, ...payload }), {
     env,
+    store: {
+      read: async (app, guild) => {
+        assert.deepEqual([app, guild], [id(1), id(2)]);
+        return settings;
+      },
+      write: async (app, guild, config) => writes.push({ app, guild, config }),
+    },
     defer: (job) => pending.push(job),
     send: async (url, { method, headers, body }) => {
       const path = new URL(url).pathname.replace('/api/v10', '') + new URL(url).search;
@@ -50,7 +60,7 @@ async function invoke(payload, responses = []) {
   });
   await Promise.all(pending);
   assert.equal(responses.length, 0);
-  return { result: await response.json(), calls };
+  return { result: await response.json(), calls, writes };
 }
 
 test('accepts signed Discord PING and rejects tampered or stale requests', async () => {
@@ -62,18 +72,37 @@ test('accepts signed Discord PING and rejects tampered or stale requests', async
   assert.deepEqual(await response.json(), { type: 1 });
 });
 
-test('only administrators can publish; an existing panel is updated with the specified colors', async () => {
-  assert.equal((await invoke(command)).calls.length, 0);
+test('only administrators can choose and save Discord channels and self-assignable roles', async () => {
+  const denied = await invoke(command);
+  assert.equal(denied.result.type, 4);
+  assert.equal(denied.calls.length, 0);
+  const form = await invoke({ ...command, member: admin });
+  assert.equal(form.result.type, 9);
+  assert.deepEqual(form.result.data.components.map(({ component }) => component.type), [8, 6, 6]);
+  const setup = {
+    type: 5,
+    data: {
+      custom_id: '1129:setup',
+      components: [['welcome-channel', [id(3)]], ['guest-role', [id(4)]], ['alliance-roles', [id(5), id(6)]]]
+        .map(([custom_id, values]) => ({ type: 18, component: { custom_id, values } })),
+    },
+  };
+  assert.equal((await invoke(setup)).writes.length, 0);
   const channel = { type: 0, name: 'welcome', guild_id: id(2) };
   const existing = [{
     id: id(8), author: { id: id(1) },
     components: [{ components: [{ custom_id: '1129:ingame-name' }] }],
   }];
-  const created = await invoke({ ...command, member: admin }, [channel, roleList, [], { id: id(8) }, {}]);
+  const blockedRoles = roleList.map((role) => role.id === id(4) ? { ...role, permissions: '8' } : role);
+  const blocked = await invoke({ ...setup, member: admin }, [channel, blockedRoles, {}], null);
+  assert.equal(blocked.writes.length, 0);
+  assert.match(blocked.calls.at(-1).body.content, /Administrator/);
+  const created = await invoke({ ...setup, member: admin }, [channel, roleList, [], { id: id(8) }, {}], null);
   assert.equal(created.result.type, 5);
+  assert.deepEqual(created.writes, [{ app: id(1), guild: id(2), config: saved }]);
   assert.equal(created.calls[3].method, 'POST');
   assert.equal(created.calls[3].body.enforce_nonce, true);
-  const updated = await invoke({ ...command, member: admin }, [channel, roleList, existing, { id: id(8) }, {}]);
+  const updated = await invoke({ ...setup, member: admin }, [channel, roleList, existing, { id: id(8) }, {}]);
   assert.equal(updated.calls[3].method, 'PATCH');
   assert.equal(updated.calls[3].body.content, 'Welcome to 1129');
   assert.deepEqual(updated.calls[3].body.components[0].components.map(({ label, style }) => [label, style]),
@@ -90,9 +119,9 @@ test('nickname form and role buttons act on the interacting member', async () =>
   assert.deepEqual(nickname.calls[0].body, { nick: 'Hero' });
   assert.ok(nickname.calls[0].path.endsWith(`/members/${id(7)}`));
 
-  const guest = await invoke({ type: 3, data: { custom_id: '1129:guest' } }, [null, {}]);
-  assert.equal(guest.calls[0].method, 'PUT');
-  assert.ok(guest.calls[0].path.endsWith(`/members/${id(7)}/roles/${id(4)}`));
+  const guest = await invoke({ type: 3, data: { custom_id: '1129:guest' } }, [roleList, null, {}]);
+  assert.equal(guest.calls[1].method, 'PUT');
+  assert.ok(guest.calls[1].path.endsWith(`/members/${id(7)}/roles/${id(4)}`));
 });
 
 test('alliance selection is restricted to configured roles and preserves other roles', async () => {
@@ -100,8 +129,12 @@ test('alliance selection is restricted to configured roles and preserves other r
   assert.deepEqual(menu.calls[1].body.components[0].components[0].options,
     [{ label: 'AAA', value: id(5) }, { label: 'BBB', value: id(6) }]);
   const select = (value) => ({ type: 3, data: { custom_id: '1129:alliance-select', values: [value] } });
-  assert.equal((await invoke(select(id(9)))).calls.length, 0);
-  assert.equal((await invoke({ ...select(id(6)), channel_id: id(9) })).calls.length, 0);
-  const picked = await invoke(select(id(6)), [{ roles: [id(4), id(5), id(9)] }, {}, {}]);
-  assert.deepEqual(picked.calls[1].body, { roles: [id(4), id(9), id(6)] });
+  const invalid = await invoke(select(id(9)), [{}]);
+  assert.equal(invalid.calls.length, 1);
+  assert.match(invalid.calls[0].path, /webhooks/);
+  const oldChannel = await invoke({ ...select(id(6)), channel_id: id(9) }, [{}]);
+  assert.equal(oldChannel.calls.length, 1);
+  assert.match(oldChannel.calls[0].path, /webhooks/);
+  const picked = await invoke(select(id(6)), [{ roles: [id(4), id(5), id(9)] }, roleList, {}, {}]);
+  assert.deepEqual(picked.calls[2].body, { roles: [id(4), id(9), id(6)] });
 });

@@ -1,6 +1,6 @@
 # 1129Onboarder
 
-Discord-Bot für Server 1129. Mit **/welcome setup** wählen Administratoren den Welcome-Kanal, die Gastrolle und bis zu 25 Allianzrollen direkt in Discord aus. Der Bot speichert die Auswahl und postet **Welcome to 1129** im gewählten Kanal. Eine vorhandene Nachricht desselben Bots im Kanal wird aktualisiert.
+Discord-Bot für Server 1129. Mit **/welcome setup** wählen Mitglieder mit **Server verwalten** und **Rollen verwalten** den Welcome-Kanal, die Gastrolle und bis zu 25 Allianzrollen direkt in Discord aus. Der Bot speichert die Auswahl und postet **Welcome to 1129** im gewählten Kanal. Eine vorhandene Nachricht desselben Bots im Kanal wird aktualisiert.
 
 | Button | Farbe | Funktion |
 | --- | --- | --- |
@@ -35,6 +35,6 @@ Copy-Item .env.example .env
 npm.cmd run register
 ```
 
-Führe **/welcome setup** als Discord-Administrator aus, wähle den Textkanal und die Rollen und sende das Formular ab. Für Änderungen öffnest du denselben Befehl erneut. Nach einem Kanalwechsel funktionieren die Rollenauswahl und Namensänderung über das Panel im neu gewählten Kanal. Prüfe die drei Buttons einmal mit einem normalen Mitgliedskonto.
+Führe **/welcome setup** aus, wähle den Textkanal und die Rollen und sende das Formular ab. Mitglieder mit **Server verwalten** und **Rollen verwalten** können Rollen unter ihrer höchsten Rolle auswählen. Für Änderungen öffnest du denselben Befehl erneut. Nach einem Kanalwechsel funktionieren die Rollenauswahl und Namensänderung über das Panel im neu gewählten Kanal. Prüfe die drei Buttons einmal mit einem normalen Mitgliedskonto.
 
 Lokale Prüfungen mit `npm test` verwenden simulierte Discord-Antworten.

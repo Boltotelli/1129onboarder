@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import test from 'node:test';
+import { setupPermissions, welcomeCommand } from '../lib/discord.js';
 import { handleInteraction } from '../lib/onboarder.js';
 
 const { publicKey, privateKey } = generateKeyPairSync('ed25519');
@@ -28,7 +29,9 @@ const base = {
   token: 'test-interaction', member: { user: { id: id(7) }, permissions: '0' },
 };
 const roleList = [
-  { id: id(4), name: 'Guest' }, { id: id(5), name: 'AAA' }, { id: id(6), name: 'BBB' },
+  { id: id(4), name: 'Guest', position: 1 },
+  { id: id(5), name: 'AAA', position: 2 },
+  { id: id(6), name: 'BBB', position: 3 },
 ];
 const command = { type: 2, data: { name: 'welcome', options: [{ name: 'setup' }] } };
 const admin = { ...base.member, permissions: '8' };
@@ -72,7 +75,7 @@ test('accepts signed Discord PING and rejects tampered or stale requests', async
   assert.deepEqual(await response.json(), { type: 1 });
 });
 
-test('only administrators can choose and save Discord channels and self-assignable roles', async () => {
+test('setup requires Discord management permissions and respects the role hierarchy', async () => {
   const denied = await invoke(command);
   assert.equal(denied.result.type, 4);
   assert.equal(denied.calls.length, 0);
@@ -88,6 +91,10 @@ test('only administrators can choose and save Discord channels and self-assignab
     },
   };
   assert.equal((await invoke(setup)).writes.length, 0);
+  const manager = { ...base.member, permissions: setupPermissions.toString(), roles: [id(9)] };
+  assert.equal(welcomeCommand.default_member_permissions, manager.permissions);
+  assert.equal((await invoke({ ...command, member: manager })).result.type, 9);
+  assert.equal((await invoke({ ...command, member: { ...manager, permissions: '32' } })).result.type, 4);
   const channel = { type: 0, name: 'welcome', guild_id: id(2) };
   const existing = [{
     id: id(8), author: { id: id(1) },
@@ -107,6 +114,13 @@ test('only administrators can choose and save Discord channels and self-assignab
   assert.equal(updated.calls[3].body.content, 'Welcome to 1129');
   assert.deepEqual(updated.calls[3].body.components[0].components.map(({ label, style }) => [label, style]),
     [['Ingame Name', 1], ['Alliance', 1], ['Guest', 2]]);
+  const tooHigh = await invoke({ ...setup, member: manager },
+    [channel, [...roleList, { id: id(9), position: 2 }], {}]);
+  assert.equal(tooHigh.writes.length, 0);
+  assert.match(tooHigh.calls.at(-1).body.content, /below your highest/);
+  const allowed = await invoke({ ...setup, member: manager },
+    [channel, [...roleList, { id: id(9), position: 4 }], existing, { id: id(8) }, {}]);
+  assert.equal(allowed.writes.length, 1);
 });
 
 test('nickname form and role buttons act on the interacting member', async () => {
